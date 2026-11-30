@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
-/// [OCR 추가] OCR 전에 연결 결과를 확인한다. 취소하면 촬영 목록과 장별 선택을 유지한다.
+/// OCR 전에 연결 결과를 확인한다. 취소하면 촬영 목록과 장별 선택을 유지한다.
 class ReceiptStitchPreviewScreen extends StatelessWidget {
   const ReceiptStitchPreviewScreen({super.key, required this.bytes});
   final Uint8List bytes;

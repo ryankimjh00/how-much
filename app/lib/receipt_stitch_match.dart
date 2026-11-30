@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-/// [OCR 추가] OCR 좌표와 독립된 사진 정합용 점이다.
+/// OCR 좌표와 독립된 사진 정합용 점이다.
 typedef ReceiptStitchPoint = ({double x, double y});
 
-/// [OCR 수정] 비교 영상에서 일치점의 가로 300px·세로 8% 분포를 확인한다.
+/// 비교 영상에서 일치점의 가로 300px·세로 8% 분포를 확인한다.
 /// points와 shorterHeight는 너비 1000px로 맞춘 비교 영상 좌표를 사용한다.
 bool hasReceiptStitchPointSpread(
   List<ReceiptStitchPoint> points, {
@@ -20,7 +20,7 @@ bool hasReceiptStitchPointSpread(
       ys.reduce(math.max) - ys.reduce(math.min) >= shorterHeight * .08;
 }
 
-/// [OCR 추가] 둘째 사진의 점을 첫째 사진 좌표로 옮긴다. 무한대로 향하는 변환은 거부한다.
+/// 둘째 사진의 점을 첫째 사진 좌표로 옮긴다. 무한대로 향하는 변환은 거부한다.
 ReceiptStitchPoint? projectReceiptStitchPoint(
   List<double> matrix,
   double x,
@@ -36,7 +36,7 @@ ReceiptStitchPoint? projectReceiptStitchPoint(
   return point.x.isFinite && point.y.isFinite ? point : null;
 }
 
-/// [OCR 추가] 뒤집힘·과도한 늘어남·같은 사진의 중복 연결을 출력 이미지 생성 전에 막는다.
+/// 뒤집힘·과도한 늘어남·같은 사진의 중복 연결을 출력 이미지 생성 전에 막는다.
 List<ReceiptStitchPoint>? validateReceiptStitchProjection(
   List<double> matrix, {
   required int firstWidth,
@@ -81,7 +81,7 @@ List<ReceiptStitchPoint>? validateReceiptStitchProjection(
   return corners;
 }
 
-/// [OCR 수정] 같은 행에서 두 사진이 실제로 겹치는 범위를 반환한다.
+/// 같은 행에서 두 사진이 실제로 겹치는 범위를 반환한다.
 /// start/end는 마스크 배열의 행 구간이며 end는 포함하지 않는다. 사진 밖 여백은 검사하지 않는다.
 ({int start, int end})? findReceiptStitchOverlap(
   List<int> coverage, {
@@ -109,7 +109,7 @@ List<ReceiptStitchPoint>? validateReceiptStitchProjection(
   return (start: start, end: end);
 }
 
-/// [OCR 수정] 두 사진의 실제 겹침에서 양쪽 모두 한 행이 비어 있는 경계를 고른다.
+/// 두 사진의 실제 겹침에서 양쪽 모두 한 행이 비어 있는 경계를 고른다.
 /// 잉크가 많은 줄의 점수를 낮춰 억지로 잘라 붙이지 않는다. 행별 비교 폭을 넘기면 잉크 한도도 그 폭에 맞춘다.
 int? findReceiptStitchCut({
   required List<int> firstInk,
@@ -132,7 +132,7 @@ int? findReceiptStitchCut({
   var bestCost = 1 << 30;
   for (var y = start + margin; y < end - margin; y++) {
     if (y < 0 || y >= firstInk.length) continue;
-    // [OCR 수정] 글자 사이 한 행으로 절단할 수 있으므로 앞뒤 행까지 비도록 요구하지 않는다.
+    // 글자 사이 한 행으로 절단할 수 있으므로 앞뒤 행까지 비도록 요구하지 않는다.
     // 행별 실제 비교 폭에 맞춘 작은 잡음 허용량과 양쪽의 픽셀 존재 검사는 유지한다.
     final width = comparisonWidths?[y] ?? comparisonWidth;
     final limit = math.max(2, (width * .004).floor());
@@ -154,7 +154,7 @@ int? findReceiptStitchCut({
   return best;
 }
 
-/// [OCR 추가] 사진 전체에 적용할 일정한 배율을 구한다. 높이에 따른 원근 축소는 포함하지 않는다.
+/// 사진 전체에 적용할 일정한 배율을 구한다. 높이에 따른 원근 축소는 포함하지 않는다.
 ({double scale, double translateX})? estimateReceiptStitchBodyScale(
   List<ReceiptStitchPoint> first,
   List<ReceiptStitchPoint> second,
@@ -180,7 +180,7 @@ int? findReceiptStitchCut({
   return (scale: scale, translateX: ax - scale * bx);
 }
 
-/// [OCR 추가] 연결부에서 출력 픽셀이 읽을 원본 좌표를 구하기 위한 역변환이다.
+/// 연결부에서 출력 픽셀이 읽을 원본 좌표를 구하기 위한 역변환이다.
 List<double>? invertReceiptStitchMatrix(List<double> m) {
   if (m.length != 9 || m.any((v) => !v.isFinite)) return null;
   final inverse = [

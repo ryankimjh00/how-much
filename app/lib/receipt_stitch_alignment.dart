@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:dartcv4/dartcv.dart' as cv;
 import 'receipt_stitch_match.dart';
 
-/// [OCR 추가] 전체 원근변환 뒤의 작은 위치 오차를 주변 대응점으로 보간한다.
+/// 전체 원근변환 뒤의 작은 위치 오차를 주변 대응점으로 보간한다.
 /// 모든 좌표는 너비 1000px 비교 영상 기준이다. OCR 문자값은 사용하지 않는다.
 class ReceiptStitchAlignment {
   ReceiptStitchAlignment._(this.points, this.offsets)
@@ -18,7 +18,7 @@ class ReceiptStitchAlignment {
   final double top;
   final double bottom;
 
-  /// [OCR 추가] 주변의 다른 두 점 이상이 비슷한 이동량을 지지하는 대응점만 채택한다.
+  /// 주변의 다른 두 점 이상이 비슷한 이동량을 지지하는 대응점만 채택한다.
   /// 지지점이 부족하면 null을 반환해 전체 원근변환만 사용한다.
   static ReceiptStitchAlignment? fromMatches(
     List<double> matrix,
@@ -65,7 +65,7 @@ class ReceiptStitchAlignment {
     return alignment;
   }
 
-  /// [OCR 추가] 대응점의 35% 이상을 주변 점으로 보정해 설명할 수 있는지 검증한다.
+  /// 대응점의 35% 이상을 주변 점으로 보정해 설명할 수 있는지 검증한다.
   /// 자기 자신을 제외한 예측 오차를 검사해 각 점을 그대로 따라 맞추는 과적합을 막는다.
   bool hasReliableSupport({
     required int matchCount,
@@ -91,7 +91,7 @@ class ReceiptStitchAlignment {
     return errors[errors.length ~/ 2] <= 2.5;
   }
 
-  /// [OCR 추가] 가까운 여덟 점을 사용한다. 겹침 밖에서는 보정량을 서서히 0으로 줄인다.
+  /// 가까운 여덟 점을 사용한다. 겹침 밖에서는 보정량을 서서히 0으로 줄인다.
   ReceiptStitchPoint offsetAt(double x, double y) => _offsetAt(x, y);
 
   ReceiptStitchPoint _offsetAt(double x, double y, {int? excludedIndex}) {
@@ -121,7 +121,7 @@ class ReceiptStitchAlignment {
   }
 }
 
-/// [OCR 추가] 겹침 주변의 작은 띠만 보정하고 나머지 사진은 그대로 둔다. 입력 Mat을 수정한다.
+/// 겹침 주변의 작은 띠만 보정하고 나머지 사진은 그대로 둔다. 입력 Mat을 수정한다.
 void applyReceiptStitchAlignment(
   cv.Mat image,
   ReceiptStitchAlignment alignment, {
@@ -145,7 +145,7 @@ void applyReceiptStitchAlignment(
     final rawY = mapY.data;
     final xs = rawX.buffer.asFloat32List(rawX.offsetInBytes, rows * cols);
     final ys = rawY.buffer.asFloat32List(rawY.offsetInBytes, rows * cols);
-    // [OCR 추가] 모든 픽셀에서 대응점을 정렬하지 않도록 격자 보정량을 먼저 구해 보간한다.
+    // 모든 픽셀에서 대응점을 정렬하지 않도록 격자 보정량을 먼저 구해 보간한다.
     const step = 24;
     final gridWidth = ((cols - 1) / step).ceil() + 1;
     final gridHeight = ((rows - 1) / step).ceil() + 1;
@@ -154,7 +154,7 @@ void applyReceiptStitchAlignment(
       final y = start + math.min(rows - 1, (i ~/ gridWidth) * step).toDouble();
       return alignment.offsetAt((x - firstOffset) / scale, y / scale);
     });
-    // [OCR 추가] 보정 격자가 접히거나 방향을 뒤집으면 글자가 손상되므로 적용하지 않는다.
+    // 보정 격자가 접히거나 방향을 뒤집으면 글자가 손상되므로 적용하지 않는다.
     for (var gy = 0; gy < gridHeight - 1; gy++) {
       for (var gx = 0; gx < gridWidth - 1; gx++) {
         final x0 = gx * step.toDouble();
@@ -219,7 +219,7 @@ void applyReceiptStitchAlignment(
   }
 }
 
-/// [OCR 추가] 최종 출력에서 양쪽 모두 잉크가 없는 한 행을 찾는다. 없으면 null이다.
+/// 최종 출력에서 양쪽 모두 잉크가 없는 한 행을 찾는다. 없으면 null이다.
 /// 축소 때 사라진 글자를 공백으로 오인하지 않도록 절단 후보 주변만 원래 해상도로 검사한다.
 int? verifyReceiptStitchCut(
   cv.Mat first,

@@ -120,6 +120,7 @@ class AppStore extends ChangeNotifier {
       return;
     }
     _syncTimer?.cancel();
+    // 계정을 바꾸는 즉시 이전 계정에서 진행 중인 작업의 결과를 무효화한다.
     _session++;
     _accountId = cloud.accountId;
     loading = true;
@@ -375,19 +376,17 @@ class AppStore extends ChangeNotifier {
       throw const FormatException('이미 저장한 영수증입니다.');
     }
 
-    // [OCR 추가] 선택에서 빠진 기준 항목·순환·중첩 세트는 저장 전에 차단한다.
+    // 선택에서 빠진 기준 항목·순환·중첩 세트는 저장 전에 차단한다.
     for (final line in selected.where((line) => line.setParentId.isNotEmpty)) {
-      // [OCR 추가]
       final parent = selected
           .where((candidate) => candidate.id == line.setParentId)
-          .firstOrNull; // [OCR 추가]
+          .firstOrNull;
       if (parent == null ||
           parent.id == line.id ||
           parent.setParentId.isNotEmpty) {
-        // [OCR 추가]
-        throw const FormatException('세트의 기준 상품과 구성품 선택을 확인해주세요.'); // [OCR 추가]
-      } // [OCR 추가]
-    } // [OCR 추가]
+        throw const FormatException('세트의 기준 상품과 구성품 선택을 확인해주세요.');
+      }
+    }
 
     final revision = _revision();
     final registeredAt = DateTime.now().toIso8601String();
@@ -439,7 +438,7 @@ class AppStore extends ChangeNotifier {
         registeredAt: registeredAt,
         setParentId: line.setParentId.isEmpty
             ? ''
-            : 'purchase-${draft.id}-${line.setParentId}', // [OCR 추가]
+            : 'purchase-${draft.id}-${line.setParentId}',
       );
       final purchaseId = 'purchase-${draft.id}-${line.id}';
       if (next.any((row) => row.id == purchaseId)) {
@@ -517,12 +516,13 @@ class AppStore extends ChangeNotifier {
 
   List<AppRow> pricesFor(String title) {
     final key = normalizedProduct(title);
+    // 세트 구성품은 단독 구매 가격과 비교하지 않는다.
     final result = purchaseRows
         .where(
           (row) =>
               row.purchase!.setParentId.isEmpty &&
               normalizedProduct(row.title) == key,
-        ) // [OCR 수정] 구성품은 단독 가격 이력에서 제외한다.
+        )
         .toList();
     result.sort(
       (a, b) => b.purchase!.purchasedOn.compareTo(a.purchase!.purchasedOn),
@@ -573,6 +573,7 @@ class AppStore extends ChangeNotifier {
       final result = await cloud.exchange(_rows);
       // 이전 계정의 늦은 응답을 현재 계정 화면이나 저장소에 적용하지 않는다.
       if (session != _session || accountId != cloud.accountId) return;
+      // 충돌을 해결할 때까지 화면에는 기기에서 편집한 기록을 보여준다.
       final next = <String, AppRow>{for (final row in result.rows) row.id: row};
       for (final conflict in result.conflicts) {
         for (final entry in conflict.entries) {
@@ -615,6 +616,7 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  /// 기기 기록을 고르면 현재 서버 버전을 기준으로 다시 보낼 변경을 만든다.
   Future<void> resolveConflict(String group, {required bool useLocal}) async {
     if (!canEdit) throw const FormatException('저장 또는 동기화가 끝난 후 다시 시도해주세요.');
     final conflict = _conflicts
@@ -670,6 +672,7 @@ class AppStore extends ChangeNotifier {
     await _commit(next);
   }
 
+  // 오프라인에서 여러 번 수정해도 처음 편집하기 전의 서버 버전을 기억한다.
   AppRow _pendingChange(AppRow current, AppRow replacement, String revision) =>
       replacement
           .copyWith(revision: revision)

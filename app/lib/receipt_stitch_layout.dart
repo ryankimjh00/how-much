@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'receipt_stitch_alignment.dart';
 import 'receipt_stitch_match.dart';
 
-/// [OCR 추가] 인접 원본 두 장의 정합·절단 결과다. 네이티브 포인터를 포함하지 않아 isolate로 전달할 수 있다.
+/// 인접 원본 두 장의 정합·절단 결과다. 네이티브 포인터를 포함하지 않아 isolate로 전달할 수 있다.
 class ReceiptStitchPairPlan {
   const ReceiptStitchPairPlan({
     required this.matrix,
@@ -29,7 +29,7 @@ class ReceiptStitchPairPlan {
   final double checkRight;
   final List<ReceiptStitchPoint> corners;
 
-  /// [OCR 추가] 첫 사진 좌표에서 실제로 읽을 둘째 사진의 위치를 반환한다. 단위는 너비1600px 기준이다.
+  /// 첫 사진 좌표에서 실제로 읽을 둘째 사진의 위치를 반환한다. 단위는 너비1600px 기준이다.
   ReceiptStitchPoint? secondSourceAt(double x, double y) {
     final shift = alignment?.offsetAt(x / 1.6, y / 1.6) ?? (x: 0.0, y: 0.0);
     final point = projectReceiptStitchPoint(
@@ -42,7 +42,7 @@ class ReceiptStitchPairPlan {
   }
 }
 
-/// [OCR 추가] 사진 한 장의 일정한 본문 배율과 연결부 변형을 분리한 배치다.
+/// 사진 한 장의 일정한 본문 배율과 연결부 변형을 분리한 배치다.
 class ReceiptStitchPlacement {
   ReceiptStitchPlacement({
     required this.scale,
@@ -63,7 +63,7 @@ class ReceiptStitchPlacement {
   late final double end;
   late final double transitionHeight;
 
-  /// [OCR 추가] 연결 경계에서는 정확한 원근 정합을 사용하고, 본문으로 갈수록 일정 배율로 돌아온다.
+  /// 연결 경계에서는 정확한 원근 정합을 사용하고, 본문으로 갈수록 일정 배율로 돌아온다.
   ReceiptStitchPoint? sourceAt(double canvasX, double canvasY) {
     final body = (x: (canvasX - x) / scale, y: (canvasY - y) / scale);
     if (incoming == null || canvasY >= start + transitionHeight) return body;
@@ -83,7 +83,7 @@ class ReceiptStitchPlacement {
   }
 }
 
-/// [OCR 추가] 모든 사진의 좌표를 먼저 계산한다. 누적 이미지의 픽셀을 다시 변형하지 않는다.
+/// 모든 사진의 좌표를 먼저 계산한다. 누적 이미지의 픽셀을 다시 변형하지 않는다.
 class ReceiptStitchLayout {
   ReceiptStitchLayout(List<ReceiptStitchPairPlan> plans) {
     if (plans.isEmpty || plans.length > 9) {

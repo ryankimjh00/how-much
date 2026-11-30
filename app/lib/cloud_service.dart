@@ -73,6 +73,7 @@ class SyncExchangeResult {
   final List<SyncConflictGroup> conflicts;
 }
 
+/// 한 변경 묶음에서 충돌이 나면 묶음 전체의 기기 값과 서버 값을 보관한다.
 SyncExchangeResult reconcileRows(List<AppRow> server, List<AppRow> local) {
   final rows = <String, AppRow>{for (final row in server) row.id: _synced(row)};
   final conflicts = <SyncConflictGroup>[];
@@ -84,6 +85,7 @@ SyncExchangeResult reconcileRows(List<AppRow> server, List<AppRow> local) {
         .add(row);
   }
   for (final entry in groups.entries) {
+    // 서버에 이미 같은 버전이 있으면 이전 전송이 반영된 것으로 본다.
     final collides = entry.value.any((localRow) {
       final remoteRevision = rows[localRow.id]?.revision;
       return remoteRevision != localRow.revision &&
