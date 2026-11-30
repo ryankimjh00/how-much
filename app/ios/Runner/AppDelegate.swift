@@ -34,7 +34,7 @@ class MemoTextRecognizer: NSObject, FlutterPlugin {
       result(FlutterError(code: "invalid_image", message: "메모 사진 경로가 없습니다.", details: nil))
       return
     }
-    // 큰 사진의 디코딩과 인식은 화면을 막지 않는다. 사진·인식문은 저장하거나 전송하지 않는다.
+    // 사진을 해석하는 동안 화면이 멈추지 않도록 백그라운드에서 처리한다.
     DispatchQueue.global(qos: .userInitiated).async {
       let response: Any
       do {

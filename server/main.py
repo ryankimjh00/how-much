@@ -45,7 +45,7 @@ def digest(value: str) -> str:
 
 
 def recovery_hash(code: str) -> str:
-    # 난수 코드의 160비트 비밀은 원문 대신 목적별 SHA-256 해시로 보관한다.
+    # 복구 코드 원문은 발급 때만 주고 서버에는 해시만 저장한다.
     return digest("howmuch:recovery:v1:identity:" + code)
 
 
@@ -135,7 +135,7 @@ app.add_middleware(BodyLimit)
 
 
 def rate_limit(key: str, maximum: int, period: int):
-    # ponytail: 한 API 프로세스의 제한이다. 다중 replica 전환 시 게이트웨이 제한으로 옮긴다.
+    # 요청 횟수는 API 프로세스별로 집계한다. 여러 복제본에서 제한을 공유하려면 게이트웨이에서 처리한다.
     now = time.monotonic()
     with attempt_lock:
         count, reset = attempts.pop(key, (0, now + period))
@@ -245,6 +245,7 @@ def synced(row: Row) -> Row:
 
 
 def reconcile(server: list[Row], local: list[Row]) -> SyncResult:
+    # 한 항목에서 충돌이 나면 같은 작업으로 묶인 변경을 모두 보류한다.
     rows = {row.id: synced(row) for row in server}
     groups = {}
     conflicts = []
@@ -282,20 +283,22 @@ def re_normalize(value: str) -> str:
 
 
 def refresh_prices(conn, account_id, rows: list[Row]):
-    # 공유 자료는 인증된 계정의 저장 기록에서만 만든다. 계정·메모·영수증 ID는 공개하지 않는다.
+    # 저장된 기록으로 다시 만들어 삭제하거나 공유를 해제한 가격도 목록에서 빠지게 한다.
     conn.execute("DELETE FROM shared_prices WHERE account_id=%s", (account_id,))
     for row in rows:
         purchase = row.purchase
+        # 세트 구성품은 단독 구매 가격으로 공개하지 않는다.
         if (
             row.deleted
             or purchase is None
             or not purchase.share
-            or purchase.setParentId  # [OCR 추가] 세트 구성품을 단독 공유 가격으로 공개하지 않는다.
+            or purchase.setParentId
             or not purchase.registeredAt
             or purchase.spec is None
             or not purchase.spec.comparable()
         ):
             continue
+        # 공개 응답에는 내부 계정·장보기·영수증 식별자를 전달하지 않는다.
         public = purchase.model_dump()
         public.update(receiptId="", itemId="", productKey=product_key(purchase.spec.identity))
         record = {

@@ -6,7 +6,7 @@ import 'receipt_stitch_layout.dart';
 import 'receipt_stitch_match.dart';
 import 'receipt_stitch_opencv.dart';
 
-/// [OCR 추가] 원본별 배치를 먼저 확정한 뒤 사진마다 한 번 렌더링한다. 입력 파일과 목록은 수정하지 않는다.
+/// 원본별 배치를 먼저 확정한 뒤 사진마다 한 번 렌더링한다. 입력 파일과 목록은 수정하지 않는다.
 Uint8List renderReceiptStitch(
   ({List<Uint8List> photos, List<ReceiptStitchPairPlan> plans}) input,
 ) {
@@ -44,7 +44,7 @@ Uint8List renderReceiptStitch(
       cv.Mat? destination;
       try {
         destination = canvas.region(rectangle);
-        // [OCR 추가] 경계 위·아래에서 한 사진의 픽셀만 쓴다. 글자를 섞어 뭉개지 않는다.
+        // 경계 위·아래에서 한 사진의 픽셀만 쓴다. 글자를 섞어 뭉개지 않는다.
         strip.copyTo(destination);
       } finally {
         destination?.dispose();
@@ -67,7 +67,7 @@ Uint8List renderReceiptStitch(
   }
 }
 
-// [OCR 추가] 실제 출력 배율에서 두 사진이 모두 빈 행을 확인한다. 축소 비교의 공백만 믿지 않는다.
+// 실제 출력 배율에서 두 사진이 모두 빈 행을 확인한다. 축소 비교의 공백만 믿지 않는다.
 int _verifiedCut(
   cv.Mat first,
   cv.Mat second,
@@ -106,7 +106,7 @@ int _verifiedCut(
   }
 }
 
-// [OCR 추가] 필요한 띠만 원본에서 읽는다. 긴 누적 이미지를 다시 입력으로 사용하지 않는다.
+// 필요한 띠만 원본에서 읽는다. 긴 누적 이미지를 다시 입력으로 사용하지 않는다.
 cv.Mat _renderStrip(
   cv.Mat source,
   ReceiptStitchPlacement photo,
@@ -136,7 +136,7 @@ cv.Mat _renderStrip(
       }
       return point;
     });
-    // [OCR 추가] 보정을 본문 배율로 되돌리는 과정에서 격자가 접히면 연결을 거부한다.
+    // 보정을 본문 배율로 되돌리는 과정에서 격자가 접히면 연결을 거부한다.
     for (var gy = 0; gy < gridHeight - 1; gy++) {
       for (var gx = 0; gx < gridWidth - 1; gx++) {
         final a = grid[gy * gridWidth + gx], b = grid[gy * gridWidth + gx + 1];

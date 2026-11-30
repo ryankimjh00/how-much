@@ -49,7 +49,7 @@ class Purchase(Model):
     share: bool = False
     spec: ProductSpec | None = None
     registeredAt: str | None = Field(default=None, max_length=40)
-    # [OCR 추가] 같은 영수증 기준 구매 기록 ID를 JSON 저장·동기화에서 보존한다.
+    # 세트 구성품이면 같은 영수증의 기준 상품 ID를 함께 저장한다.
     setParentId: str = Field(default="", max_length=200)
 
     @field_validator("purchasedOn")

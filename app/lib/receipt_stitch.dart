@@ -3,8 +3,7 @@ import 'receipt_stitch_opencv.dart';
 import 'receipt_stitch_layout.dart';
 import 'receipt_stitch_render.dart';
 
-/// [OCR 추가] 보정한 사진을 촬영 순서로 연결한다. 원본 목록과 파일은 변경하지 않는다.
-/// 무거운 정합은 별도 isolate에서 실행하며, 취소·계정 변경 후의 결과는 반환하지 않는다.
+/// 보정한 사진을 촬영 순서로 연결한다. 취소하거나 계정을 바꾸면 null을 반환한다.
 Future<Uint8List?> stitchReceiptPhotos(
   List<Uint8List> photos, {
   required bool Function() isCurrent,
@@ -13,8 +12,7 @@ Future<Uint8List?> stitchReceiptPhotos(
     throw const FormatException('이어붙일 사진을 2~10장 선택해주세요.');
   }
   if (!isCurrent()) return null;
-  // [OCR 수정] 먼저 원본 인접 쌍의 좌표를 구하고, 원본마다 한 번 렌더링해 합친다.
-  // 이미 연결한 긴 사진을 다시 원근변환하지 않아 하단의 폭이 누적해서 줄지 않는다.
+  // 인접 원본끼리 맞춘 뒤 사진마다 한 번만 변환한다. 변환을 반복하면 하단 폭이 줄어들 수 있다.
   final plans = <ReceiptStitchPairPlan>[];
   for (var i = 0; i < photos.length - 1; i++) {
     if (!isCurrent()) return null;

@@ -8,7 +8,7 @@ import 'receipt_stitch_layout.dart';
 const _featureWidth = 1000;
 const _outputWidth = 1600;
 
-/// [OCR 수정] 원본 인접 두 사진의 대응점과 절단 위치만 계산한다. 누적 이미지는 입력하지 않는다.
+/// 원본 인접 두 사진의 대응점과 절단 위치만 계산한다. 누적 이미지는 입력하지 않는다.
 ReceiptStitchPairPlan planReceiptStitchPair(
   ({Uint8List first, Uint8List second}) photos,
 ) {
@@ -49,7 +49,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
     final white = own(cv.Scalar.all(255));
     final maskA = own(cv.Mat.zeros(a.rows, a.cols, cv.MatType.CV_8UC1));
     final maskB = own(cv.Mat.zeros(b.rows, b.cols, cv.MatType.CV_8UC1));
-    // [OCR 수정] 연결 결과가 아닌 인접 원본의 아래·위 부분을 대조한다. 종이 밖 배경은 제외한다.
+    // 연결 결과가 아닌 인접 원본의 아래·위 부분을 대조한다. 종이 밖 배경은 제외한다.
     final firstStart = math.max(0, a.rows - (b.rows * 1.2).ceil());
     final firstArea = own(cv.Rect(60, firstStart, 880, a.rows - firstStart));
     final secondArea = own(cv.Rect(60, 0, 880, (b.rows * .8).round()));
@@ -150,7 +150,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
       for (var i = 0; i < pointsA.length; i++)
         if (inlierMask.data[i] != 0) i,
     ];
-    // [OCR 수정] 최소 정합 근거가 있으면 부분 보정의 지지를 먼저 구한다.
+    // 최소 정합 근거가 있으면 부분 보정의 지지를 먼저 구한다.
     // 전체 변환의 비율이 부족하다는 이유만으로 보정 가능한 사진을 미리 거부하지 않는다.
     ReceiptStitchAlignment? alignment;
     if (inliers.length >= 20) {
@@ -232,7 +232,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
         bottom,
       ), flags: cv.INTER_NEAREST),
     );
-    // [OCR 추가] 전체 원근변환 뒤에도 남는 작은 오차만 주변 대응점의 지지로 보정한다.
+    // 전체 원근변환 뒤에도 남는 작은 오차만 주변 대응점의 지지로 보정한다.
     // 그림은 흰색, 픽셀 존재 마스크는 검정색으로 채워 사진 밖을 공백으로 오인하지 않는다.
     if (alignment != null) {
       applyReceiptStitchAlignment(
@@ -278,7 +278,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
     final comparisonWidths = List<int>.filled(bottom, 0);
     for (var y = 0; y < a.rows; y++) {
       final rowStart = y * inkA.cols;
-      // [OCR 수정] 누적 캔버스 폭을 새 사진이 전부 덮을 필요는 없다.
+      // 누적 캔버스 폭을 새 사진이 전부 덮을 필요는 없다.
       // 첫 사진 안쪽에서 실제로 겹치는 구간만 검사해 흰 여백·사진 외곽이 공백 선택을 막지 않게 한다.
       final overlap = findReceiptStitchOverlap(
         dataMask,
@@ -361,7 +361,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
       end: cut * inkA.cols + a.cols - left,
       minimumWidth: (a.cols * .3).ceil(),
     )!;
-    // [OCR 추가] 축소 영상에서 고른 경계는 출력 해상도에서도 빈 한 행인지 다시 확인한다.
+    // 축소 영상에서 고른 경계는 출력 해상도에서도 빈 한 행인지 다시 확인한다.
     final cutY = verifyReceiptStitchCut(
       joined,
       warped,
@@ -404,7 +404,7 @@ ReceiptStitchPairPlan _planReceiptStitchPair(
   }
 }
 
-/// [OCR 추가] 너비1600px 원본을 반환한다. 호출자가 Mat을 해제하며 파일은 수정하지 않는다.
+/// 너비1600px 원본을 반환한다. 호출자가 Mat을 해제하며 파일은 수정하지 않는다.
 cv.Mat decodeReceiptStitchPhoto(Uint8List bytes) {
   final decoded = cv.imdecode(bytes, cv.IMREAD_COLOR);
   try {
@@ -429,7 +429,7 @@ bool _validInliers(
   int shorterHeight, {
   ReceiptStitchAlignment? alignment,
 }) {
-  // [OCR 수정] 최소20개·전체 변환 오차·양쪽 분포 검사는 부분 보정 여부와 관계없이 유지한다.
+  // 최소20개·전체 변환 오차·양쪽 분포 검사는 부분 보정 여부와 관계없이 유지한다.
   if (inliers.length < 20) return false;
   final errors = <double>[];
   for (final index in inliers) {
@@ -444,7 +444,7 @@ bool _validInliers(
   }
   errors.sort();
   if (errors[errors.length ~/ 2] > 2.5) return false;
-  // [OCR 수정] 전체 변환을 지지하는 점은 양쪽 사진에 충분히 퍼져 있어야 한다.
+  // 전체 변환을 지지하는 점은 양쪽 사진에 충분히 퍼져 있어야 한다.
   for (final points in [a, b]) {
     final selected = [for (final index in inliers) points[index]];
     if (!hasReceiptStitchPointSpread(selected, shorterHeight: shorterHeight)) {
@@ -452,7 +452,7 @@ bool _validInliers(
     }
   }
   if (inliers.length / a.length >= .35) return true;
-  // [OCR 추가] 전체 변환의 비율이 부족하면 부분 보정 후에도 기존 비율·오차 기준을 만족해야 한다.
+  // 전체 변환의 비율이 부족하면 부분 보정 후에도 기존 비율·오차 기준을 만족해야 한다.
   // 이후 격자 접힘 검사와 최종 출력의 빈 한 행 검사까지 통과해야 실제로 연결한다.
   return alignment?.hasReliableSupport(
         matchCount: a.length,

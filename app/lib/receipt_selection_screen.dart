@@ -1,4 +1,4 @@
-// [OCR 수정] 수동 다중 선택과 첫 상품 기준 자동 선택에서 사진 후보·직접 입력·영역 수정을 처리한다.
+// 수동 다중 선택과 첫 상품 기준 자동 선택에서 사진 후보·직접 입력·영역 수정을 처리한다.
 import 'receipt_image.dart';
 import 'ocr_service.dart';
 import 'receipt_automatic.dart';
@@ -15,7 +15,7 @@ import 'models.dart';
 import 'receipt_amount.dart';
 import 'receipt_ocr.dart';
 
-/// [OCR 추가] OCR 후보를 수동 선택하여 새 검토 초안을 반환한다. 취소는 원본 초안을 변경하지 않는다.
+/// OCR 후보를 수동 선택하여 새 검토 초안을 반환한다. 취소는 원본 초안을 변경하지 않는다.
 class ReceiptSelectionScreen extends StatefulWidget {
   const ReceiptSelectionScreen({
     super.key,
@@ -25,8 +25,8 @@ class ReceiptSelectionScreen extends StatefulWidget {
     this.pageCount,
     this.recognizeRegion,
     this.scanRegion,
-    this.recognizeQuantity, // [OCR 추가] 병렬 수량 인식도 모의 주입하여 두 필드 표시를 검증한다.
-  }); // [OCR 수정]
+    this.recognizeQuantity, // 병렬 수량 인식도 모의 주입하여 두 필드 표시를 검증한다.
+  });
   final int? pageNumber;
   final int? pageCount;
   final ReceiptLineDraft? editLine;
@@ -39,7 +39,7 @@ class ReceiptSelectionScreen extends StatefulWidget {
 }
 
 class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
-  // [OCR 추가] fresh의 접점 추적·목록 정지·사진 변환을 그대로 사용해 사진 조작과 후보 목록 스크롤을 분리한다.
+  // 사진을 움직이는 동안 아래 후보 목록까지 스크롤되는 것을 막는다.
   final _scroll = ScrollController(keepScrollOffset: false);
   final _transform = TransformationController();
   final _photoPointers = <int>{};
@@ -73,13 +73,13 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   final _selectedPrices = <String, String>{};
   final _quantitiesByProduct = <String, List<ReceiptOcrCandidate>>{};
   final _selectedQuantities = <String, String>{};
-  // [OCR 추가] 후보별 사본만 기록해 같은 원문을 다른 상품에서 골라도 크기 상태를 공유하지 않는다.
+  // 후보별 사본만 기록해 같은 원문을 다른 상품에서 골라도 크기 상태를 공유하지 않는다.
   final _quantitySearchAreas = <ReceiptOcrCandidate>{};
   final _changedDirectAmounts = <String>{};
   final _directPrices = <String, int>{};
   final _directQuantities = <String, int>{};
   bool _automatic = true;
-  bool _isUnitPrice = false; // [OCR 수정] 기본은 상품 결제금액이며 수량은 두 방식 모두 확인한다.
+  bool _isUnitPrice = false; // 기본은 상품 결제금액이며 수량은 두 방식 모두 확인한다.
   bool _choosingQuantity = false;
   bool _finished = false;
   int? _priceIndex;
@@ -97,10 +97,10 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   ReceiptOcrResult? _accumulatedSource;
   ReceiptOcrResult get _source => _accumulatedSource ?? widget.draft.ocrResult!;
   bool get _choosingNames => _priceIndex == null;
-  // [OCR 추가] 첫 선택에서는 후보 분류로 원문을 숨기지 않는다. 용도는 사용자가 선택한다.
+  // 첫 선택에서는 후보 분류로 원문을 숨기지 않는다. 용도는 사용자가 선택한다.
   List<ReceiptOcrCandidate> get _photoCandidates {
     final candidates = _visibleCandidates;
-    // [OCR 추가] 첫 선택 이후에는 기존 같은 열 상품명·수량·금액 후보 좁히기를 유지한다.
+    // 첫 선택 이후에는 기존 같은 열 상품명·수량·금액 후보 좁히기를 유지한다.
     if (!_choosingNames || _selectedIds.isNotEmpty) {
       return candidates;
     }
@@ -110,7 +110,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         (candidate) => !_source.rows.any(
           (row) => row.tokens.any((token) => token.id == candidate.id),
         ),
-      ), // [OCR 추가] 열/부분 OCR에서 새로 읽힌 숫자도 다음 검토·선택에서 표시한다.
+      ), // 열/부분 OCR에서 새로 읽힌 숫자도 다음 검토·선택에서 표시한다.
       for (final row in _source.rows)
         for (final token in row.tokens)
           if (token.bounds.isFinite &&
@@ -127,7 +127,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
               text: token.text,
               bounds: token.bounds,
             ),
-    ]); // [OCR 수정] 원문 숫자의 겹친 박스에도 자동 누적과 같은 중복 기준을 적용한다.
+    ]); // 원문 숫자의 겹친 박스에도 자동 누적과 같은 중복 기준을 적용한다.
   }
 
   ReceiptOcrCandidate _product(String id) =>
@@ -166,13 +166,13 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   void initState() {
     super.initState();
     _products = List.of(_source.products);
-    // [OCR 추가] 기존 항목은 별도 사본 상태에서 수량 → 금액 순서로 선택한다.
+    // 기존 항목은 별도 사본 상태에서 수량 → 금액 순서로 선택한다.
     final edited = widget.editLine;
     if (edited != null) {
       if (edited.ocrQuantity != null) {
         _quantitySearchAreas.add(edited.ocrQuantity!);
       }
-      _automatic = false; // [OCR 수정] 기존 항목 편집은 전체 자동을 실행하지 않는다.
+      _automatic = false; // 기존 항목 편집은 전체 자동을 실행하지 않는다.
       final product = edited.ocrProduct!;
       _products = [product];
       _selectedIds.add(product.id);
@@ -188,7 +188,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
 
   Future<void> _loadPhoto() async {
     try {
-      // [OCR 수정] 공통 함수는 사진과 크기만 읽는다. 화면 종료 확인과 오류 안내는 이 화면에서 처리한다.
+      // 공통 함수는 사진과 크기만 읽는다. 화면 종료 확인과 오류 안내는 이 화면에서 처리한다.
       final photo = await loadReceiptPhoto(
         _source.photoPath,
         photoBytes: _source.photoBytes,
@@ -213,16 +213,16 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     return selected[_selectedIds[_priceIndex!]] == candidate.id;
   }
 
-  // [OCR 추가] 수동 선택·자동 기준 선택·기존 항목 편집에서 동일한 숫자 후보를 준비한다.
+  // 수동 선택·자동 기준 선택·기존 항목 편집에서 동일한 숫자 후보를 준비한다.
   // 후보 목록만 채우며, 사용자가 고른 값이나 현재 입력 단계는 바꾸지 않는다.
   void _prepareProductCandidates(ReceiptOcrCandidate product) {
-    // [OCR 추가] 이전 단계로 돌아왔다가 다시 진행해도 사용자가 수정한 후보를 덮어쓰지 않는다.
+    // 이전 단계로 돌아왔다가 다시 진행해도 사용자가 수정한 후보를 덮어쓰지 않는다.
     if (_pricesByProduct.containsKey(product.id) &&
         _quantitiesByProduct.containsKey(product.id)) {
       return;
     }
     final candidates = receiptPricesNear(_source, product);
-    // [OCR 추가] 원문에서 가까운 숫자를 한 번 찾고 금액·수량용 목록을 따로 만든다.
+    // 원문에서 가까운 숫자를 한 번 찾고 금액·수량용 목록을 따로 만든다.
     // 한쪽 목록의 후보를 수정·추가해도 다른 쪽 목록은 바뀌지 않아야 한다.
     // 수량은 1~999인 숫자만 후보로 제시하며 이 범위에 든다는 이유로 자동 확정하지는 않는다.
     // 한쪽 목록만 이미 있다면 그것은 유지하고 없는 목록만 원문에서 준비한다.
@@ -245,7 +245,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
 
   void _select(ReceiptOcrCandidate candidate) {
     setState(() {
-      // [OCR 추가] 숫자·기호 원문 박스도 상품명으로 선택할 수 있게 선택 상태에 보관한다.
+      // 숫자·기호 원문 박스도 상품명으로 선택할 수 있게 선택 상태에 보관한다.
       if (_choosingNames && !_products.any((item) => item.id == candidate.id)) {
         _products.add(candidate);
       }
@@ -272,12 +272,12 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       }
       final id = _selectedIds[_priceIndex!];
       if (_choosingQuantity) {
-        // [OCR 수정] 수량만 바꾸어도 독립적으로 선택한 금액은 유지한다. 같은 영역을 두 필드로 쓰는 경우만 해제한다.
+        // 수량만 바꾸어도 독립적으로 선택한 금액은 유지한다. 같은 영역을 두 필드로 쓰는 경우만 해제한다.
         if (_automatic && _selectedPrices[id] == candidate.id) {
           _selectedPrices.remove(id);
           _directPrices.remove(id);
         }
-        // [OCR 추가] 눈에 보인 한 글자 박스 여백을 실제 수량 열·부분 OCR의 기준 영역에 반영한다.
+        // 눈에 보인 한 글자 박스 여백을 실제 수량 열·부분 OCR의 기준 영역에 반영한다.
         final quantity = _quantityWithSearchArea(candidate);
         final candidates = _quantitiesByProduct[id]!;
         candidates[candidates.indexWhere((item) => item.id == candidate.id)] =
@@ -306,7 +306,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       return _directQuantities[id]!;
     }
     final selected = _selectedQuantities[id];
-    if (selected == null) return 1; // [OCR 수정] 화면에서 확인할 기본 수량은 1개다.
+    if (selected == null) return 1; // 화면에서 확인할 기본 수량은 1개다.
     return _quantitiesByProduct[id]!
         .firstWhere((candidate) => candidate.id == selected)
         .number!;
@@ -319,7 +319,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       final amount = _selectedCandidate(id);
       final quantity = _selectedCandidate(id, quantity: true);
       if (amount == null || quantity == null) return false;
-      // [OCR 추가] 어느 입력 칸을 보고 있어도 세 기준과 현재 좁힌 금액 범위를 확인한다.
+      // 어느 입력 칸을 보고 있어도 세 기준과 현재 좁힌 금액 범위를 확인한다.
       return receiptAutomaticAmountsNear(
         _source,
         _product(id),
@@ -330,7 +330,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     if (_choosingNames) return _selectedIds.isNotEmpty;
     final id = _selectedIds[_priceIndex!];
     if (_choosingQuantity) {
-      return true; // [OCR 수정] 기본 1개도 사용자가 확인해 진행할 수 있다.
+      return true; // 기본 1개도 사용자가 확인해 진행할 수 있다.
     }
     return _amountFor(id) != null;
   }
@@ -355,7 +355,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       return;
     }
     if (!_choosingQuantity && widget.editLine == null) {
-      // [OCR 수정] 모든 상품의 금액을 연결한 뒤 첫 상품의 수량 단계로 이동한다.
+      // 모든 상품의 금액을 연결한 뒤 첫 상품의 수량 단계로 이동한다.
       setState(() {
         if (_priceIndex! < _selectedIds.length - 1) {
           _priceIndex = _priceIndex! + 1;
@@ -384,7 +384,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     if (_priceIndex! < _selectedIds.length - 1) {
       setState(() {
         _priceIndex = _priceIndex! + 1;
-        // [OCR 수정] 수량도 선택된 상품 전체를 차례로 확인한다.
+        // 수량도 선택된 상품 전체를 차례로 확인한다.
       });
       return;
     }
@@ -401,7 +401,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         ),
       );
     }
-    // [OCR 추가] 상품명·선택 금액만 별도 박스로 남긴다. 직접 입력한 금액은 추정 박스를 만들지 않는다.
+    // 상품명·선택 금액만 별도 박스로 남긴다. 직접 입력한 금액은 추정 박스를 만들지 않는다.
     for (var i = 0; i < lines.length; i++) {
       final id = _selectedIds[i];
       lines[i].ocrProduct = _product(id);
@@ -423,7 +423,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   }
 
   void _returnLines(List<ReceiptLineDraft> lines) {
-    if (_finished) return; // [OCR 추가] 건너뛰기 연속 입력으로 다음 화면까지 닫히지 않게 한다.
+    if (_finished) return; // 건너뛰기 연속 입력으로 다음 화면까지 닫히지 않게 한다.
     _finished = true;
     Navigator.pop(
       context,
@@ -459,26 +459,26 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       _automaticProgress = '자동 선택 영역을 읽고 있어요';
     });
     try {
-      // [OCR 추가] 사진 로딩 중 누르면 로딩 완료를 기다려 보정 사진과 OCR 좌표를 같은 기준으로 사용한다.
+      // 사진 로딩 중 누르면 로딩 완료를 기다려 보정 사진과 OCR 좌표를 같은 기준으로 사용한다.
       await _photoLoading;
       if (!isCurrent()) return;
       final List<ReceiptLineDraft>? lines;
       if (_photoBytes == null || _photoSize == null) {
-        // [OCR 추가] 사진을 열 수 없다는 기존 오류를 유지하며 기존 OCR 후보는 검토할 수 있게 남긴다.
+        // 사진을 열 수 없다는 기존 오류를 유지하며 기존 OCR 후보는 검토할 수 있게 남긴다.
         lines = automaticReceiptLines(_source, seed, products: _products);
       } else {
-        // [OCR 추가] 열 탐색도 반복 OCR과 같은 프레임/터치 처리 대기를 사용한다.
+        // 열 탐색도 반복 OCR과 같은 프레임/터치 처리 대기를 사용한다.
         Future<void> prepareRead() async {
-          // [OCR 수정] 프레임이 중지되어도 박스 표시 대기가 OCR을 막지 않게 최대 150ms만 기다린다.
+          // 프레임이 중지되어도 박스 표시 대기가 OCR을 막지 않게 최대 150ms만 기다린다.
           await WidgetsBinding.instance.endOfFrame.timeout(
             const Duration(milliseconds: 150),
             onTimeout: () {},
           );
-          // [OCR 수정] 플랫폼 OCR을 연속 호출하기 전에 렌더링/터치 이벤트가 처리될 시간을 준다.
+          // 플랫폼 OCR을 연속 호출하기 전에 렌더링/터치 이벤트가 처리될 시간을 준다.
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
 
-        // [OCR 추가] 모의 부분 OCR 주입 시 열 탐색도 별도로 주입해 실제 인식과 섞지 않는다.
+        // 모의 부분 OCR 주입 시 열 탐색도 별도로 주입해 실제 인식과 섞지 않는다.
         Future<List<ReceiptLineDraft>?> readWithSession(
           ReceiptRegionSession? session,
         ) async {
@@ -525,7 +525,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
                         return await session!.quantitySession!
                             .recognizeQuantityRegion(
                               bounds,
-                              // [OCR 추가] 사용자가 지정한 수량·금액 간격으로 같은 행의 가격 문맥까지 포함한다.
+                              // 사용자가 지정한 수량·금액 간격으로 같은 행의 가격 문맥까지 포함한다.
                               horizontalContext: seed.quantity == null
                                   ? 0
                                   : (seed.amount.bounds.right -
@@ -538,7 +538,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
             onProgress: (item, total, field, attempts, successes, bounds) {
               if (!isCurrent()) return;
               setState(() {
-                // [OCR 수정] 두 필드가 갱신될 때 서로의 박스와 진행 문구를 덮어쓰지 않는다.
+                // 두 필드가 갱신될 때 서로의 박스와 진행 문구를 덮어쓰지 않는다.
                 final quantityColumn =
                     item == 0 &&
                     field == '수량 열 확인' &&
@@ -552,7 +552,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
                   _automaticBounds = null;
                   if (!quantityColumn) _automaticProgress = '$item/$total 상품';
                 } else {
-                  // [OCR 추가] 새 상품/초기 열 탐색으로 넘어가면 이전 상품 박스를 지운다.
+                  // 새 상품/초기 열 탐색으로 넘어가면 이전 상품 박스를 지운다.
                   _automaticFieldBounds.clear();
                   _automaticFieldProgress.clear();
                   _automaticBounds = bounds;
@@ -561,7 +561,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
                       : '$item/$total 상품 · $field';
                 }
               });
-              // [OCR 추가] 두 박스의 합친 범위를 따라가 한쪽 갱신마다 사진이 좌우로 흔들리지 않게 한다.
+              // 두 박스의 합친 범위를 따라가 한쪽 갱신마다 사진이 좌우로 흔들리지 않게 한다.
               final visible = _automaticFieldBounds.values.fold<Rect?>(
                 null,
                 (combined, rect) =>
@@ -572,7 +572,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
           );
         }
 
-        // [OCR 수정] 실제 자동 선택만 한 장 전용 세션으로 감싼다. 모의 OCR은 네이티브 인식과 섞지 않는다.
+        // 실제 자동 선택만 한 장 전용 세션으로 감싼다. 모의 OCR은 네이티브 인식과 섞지 않는다.
         if (widget.recognizeRegion == null) {
           lines = await OcrService().withReceiptRegionSession(
             _photoBytes!,
@@ -597,7 +597,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
       );
     } finally {
       if (mounted && revision == _automaticRevision) {
-        // [OCR 수정] 완료로 화면을 닫을 때도 박스를 지운다.
+        // 완료로 화면을 닫을 때도 박스를 지운다.
         setState(() {
           _automaticReading = false;
           _automaticProgress = '';
@@ -653,7 +653,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     final formKey = GlobalKey<FormState>();
     var label = '금액 (원)';
     if (quantity) label = '수량 (개)';
-    if (name) label = '상품명'; // [OCR 추가]
+    if (name) label = '상품명';
     final edited = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -706,7 +706,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         ],
       ),
     );
-    // [OCR 수정] 이유: 대화상자의 종료 애니메이션 동안 입력 컨트롤러를 유지한다.
+    // 이유: 대화상자의 종료 애니메이션 동안 입력 컨트롤러를 유지한다.
     WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
     return edited;
   }
@@ -720,7 +720,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     if (quantity) title = '수량 수정';
     final edited = await _askValue(
       title,
-      // [OCR 수정] 이유: 숫자 후보 수정창은 이미 검증한 값으로 시작해 원·통화 기호 때문에 그대로 적용이 실패하지 않게 한다.
+      // 원이나 통화 기호가 입력 검증을 방해하지 않도록 확인된 숫자로 시작한다.
       name
           ? candidate.text
           : NumberFormat.decimalPattern('ko_KR').format(candidate.number!),
@@ -744,7 +744,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         bounds: candidate.bounds,
         number: name ? null : receiptSelectionAmount(edited),
       );
-      // [OCR 추가] 원문 박스 수정은 적용한 경우에만 후보에 추가한다. 취소하면 원본 표시를 유지한다.
+      // 원문 박스 수정은 적용한 경우에만 후보에 추가한다. 취소하면 원본 표시를 유지한다.
       if (quantity && _quantitySearchAreas.contains(candidate)) {
         _quantitySearchAreas.add(updated);
       }
@@ -790,7 +790,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     if (!quantity || !_directQuantities.containsKey(id)) {
       return candidate;
     }
-    // [OCR 추가] 화살표로 고친 수량은 선택한 사진 좌표를 유지해 자동 행 연결에 사용한다.
+    // 화살표로 고친 수량은 선택한 사진 좌표를 유지해 자동 행 연결에 사용한다.
     return ReceiptOcrCandidate(
       id: candidate.id,
       text: '${_directQuantities[id]}',
@@ -802,14 +802,14 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   Future<void> _regionInput({bool editName = false}) async {
     final names = _choosingNames;
     final quantity = _choosingQuantity;
-    // [OCR 수정] 사진에서 어느 영역을 고칠지와 입력칸에 무엇을 보여줄지를 함께 정한다.
+    // 사진에서 어느 영역을 고칠지와 입력칸에 무엇을 보여줄지를 함께 정한다.
     // candidate는 기존 박스 위치이고 current는 현재 값이다. 직접 고친 값이 있어 둘의 글자가 다를 수 있다.
     String? id;
     ReceiptOcrCandidate? candidate;
     final String label;
     final String? current;
     if (names) {
-      // [OCR 추가] 새 이름 영역은 빈 상태에서 시작하고 기존 이름 수정은 마지막 선택의 위치·글자를 복원한다.
+      // 새 이름 영역은 빈 상태에서 시작하고 기존 이름 수정은 마지막 선택의 위치·글자를 복원한다.
       if (editName) {
         id = _selectedIds.last;
         candidate = _product(id);
@@ -819,7 +819,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     } else {
       id = _selectedIds[_priceIndex!];
       candidate = _selectedCandidate(id, quantity: quantity);
-      // [OCR 추가] 이번 선택의 박스가 없을 때만 기존 항목의 위치를 사용한다.
+      // 이번 선택의 박스가 없을 때만 기존 항목의 위치를 사용한다.
       // 입력칸의 숫자는 별도로 가져와 화살표나 직접 입력으로 바꾼 현재 값을 보여준다.
       if (quantity) {
         candidate ??= widget.editLine?.ocrQuantity;
@@ -845,7 +845,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         ),
       ),
     );
-    // [OCR 추가] 적용한 결과만 후보에 반영한다. 편집을 취소하거나 원래 화면이 닫혔다면 그대로 둔다.
+    // 적용한 결과만 후보에 반영한다. 편집을 취소하거나 원래 화면이 닫혔다면 그대로 둔다.
     if (!mounted || value == null) return;
     final updated = ReceiptOcrCandidate(
       id: candidate?.id ?? 'region-${DateTime.now().microsecondsSinceEpoch}',
@@ -876,13 +876,12 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         candidates[index] = updated;
       }
       if (quantity) {
-        // [OCR 추가] 직접 지정·수정한 영역은 확인한 크기 그대로 사용하며 표시 여백을 다시 더하지 않는다.
+        // 직접 지정·수정한 영역은 확인한 크기 그대로 사용하며 표시 여백을 다시 더하지 않는다.
         _quantitySearchAreas.add(updated);
         _selectedQuantities[id!] = updated.id;
         _directQuantities.remove(id);
         if (_automatic) {
-          _choosingQuantity =
-              false; // [OCR 수정] 영역으로 확정한 수량도 후보 선택과 같이 금액 단계로 진행한다.
+          _choosingQuantity = false; // 영역으로 확정한 수량도 후보 선택과 같이 금액 단계로 진행한다.
         }
       } else {
         _selectedPrices[id!] = updated.id;
@@ -946,12 +945,12 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
             color: selected ? AppColors.primary : AppColors.border,
           ),
         ),
-        // [OCR 추가] 수동으로 고른 여러 상품을 자동 기준 하나로 조용히 축소하지 않는다.
+        // 수동으로 고른 여러 상품을 자동 기준 하나로 조용히 축소하지 않는다.
         onPressed: automatic && _selectedIds.length > 1
             ? null
             : () => setState(() {
                 _automatic = automatic;
-                _priceIndex = null; // [OCR 추가] 수동 전환 시 여러 이름부터 선택한다.
+                _priceIndex = null; // 수동 전환 시 여러 이름부터 선택한다.
                 _choosingQuantity = false;
                 if (automatic && _selectedIds.isNotEmpty) {
                   _prepareAutomaticSeed(_product(_selectedIds.single));
@@ -964,7 +963,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
 
   Widget _automaticControls() => Column(
     children: [
-      // [OCR 추가] 같은 폭의 두 선택 버튼과 간격을 합쳐 단가 버튼 전체 폭에 맞춘다.
+      // 같은 폭의 두 선택 버튼과 간격을 합쳐 단가 버튼 전체 폭에 맞춘다.
       Row(
         children: [
           _selectionModeButton('상품 수동 선택', false),
@@ -1022,7 +1021,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
   Widget _quantityArrows() {
     final id = _selectedIds.isEmpty ? null : _selectedIds[_priceIndex ?? 0];
     final value = id == null ? 1 : _quantityFor(id);
-    // [OCR 수정] 터치 범위와 버튼 경계를 항상 보여주고 제한 수량에서는 색으로 비활성 상태를 구분한다.
+    // 터치 범위와 버튼 경계를 항상 보여주고 제한 수량에서는 색으로 비활성 상태를 구분한다.
     final arrowStyle = IconButton.styleFrom(
       backgroundColor: AppColors.secondary,
       foregroundColor: AppColors.primary,
@@ -1118,7 +1117,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     );
   }
 
-  // [OCR 추가] 확대 배율은 유지하고 현재 영역이 화면 밖일 때만 사진을 이동한다. 읽는 원본 좌표는 변경하지 않는다.
+  // 확대 배율은 유지하고 현재 영역이 화면 밖일 때만 사진을 이동한다. 읽는 원본 좌표는 변경하지 않는다.
   void _followAutomaticBounds(Rect bounds) {
     final viewport = _photoViewport.currentContext?.findRenderObject();
     if (viewport is! RenderBox || !viewport.hasSize || _photoSize == null) {
@@ -1157,7 +1156,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     _transform.value = matrix;
   }
 
-  // [OCR 추가] 원문 표시와 수량 검색이 같은 여백을 사용한다. 확정한 수량 영역에는 중복 적용하지 않는다.
+  // 원문 표시와 수량 검색이 같은 여백을 사용한다. 확정한 수량 영역에는 중복 적용하지 않는다.
   Rect _candidatePhotoBounds(ReceiptOcrCandidate candidate, double scale) {
     if (candidate.text.trim().runes.length != 1 ||
         _quantitySearchAreas.contains(candidate)) {
@@ -1238,7 +1237,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = _photoSize!;
-        // [OCR 수정] fresh처럼 가로폭에 맞춘다. 긴 영수증을 전체 축소하면 기본 배율에서 이동할 여지가 없어진다.
+        // 긴 영수증은 가로폭에 맞춰 초기 배율에서도 세로로 움직일 수 있게 한다.
         final scale = constraints.maxWidth / size.width;
         return Listener(
           key: _photoViewport,
@@ -1250,7 +1249,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
               _trackPhotoPointer(event.pointer, true),
           onPointerPanZoomEnd: (event) =>
               _trackPhotoPointer(event.pointer, false),
-          // [OCR 추가] fresh와 같이 사진의 휠 이벤트를 목록이 다시 처리하지 않게 소비한다.
+          // 사진을 휠로 조작하는 동안 후보 목록이 같이 스크롤되지 않게 한다.
           onPointerSignal: (event) => GestureBinding
               .instance
               .pointerSignalResolver
@@ -1297,7 +1296,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
                             ),
                           ),
                         ),
-                      ), // [OCR 수정] 상품명/열 탐색은 한 박스, 수량·금액은 각각 동시에 표시한다.
+                      ), // 상품명/열 탐색은 한 박스, 수량·금액은 각각 동시에 표시한다.
                 ],
               ),
             ),
@@ -1335,7 +1334,7 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
         onPressed: hasSelection && !_automaticReading ? _next : null,
       ),
       body: AbsorbPointer(
-        // [OCR 추가] 반복 인식 중에는 기준을 바꾸지 않고 뒤로 가기로 취소한다.
+        // 반복 인식 중에는 기준을 바꾸지 않고 뒤로 가기로 취소한다.
         absorbing: _automaticReading,
         child: SafeArea(
           child: Center(
@@ -1373,13 +1372,13 @@ class _ReceiptSelectionScreenState extends State<ReceiptSelectionScreen> {
                       physics: _photoPointers.isEmpty
                           ? null
                           : const NeverScrollableScrollPhysics(),
-                      // [OCR 수정] 이름 선택 중에는 스크롤을 유지하고, 다음 입력 단계는 목록 위에서 시작한다.
+                      // 이름 선택 중에는 스크롤을 유지하고, 다음 입력 단계는 목록 위에서 시작한다.
                       key: ValueKey(
                         'ocr-candidate-list-${_priceIndex ?? 'names'}-$_choosingQuantity',
                       ),
                       padding: const EdgeInsets.all(20),
                       children: [
-                        // [OCR 수정] 후보가 많아도 첫 화면에서 자동 입력을 찾도록 선택 옵션을 목록 앞에 둔다.
+                        // 후보가 많아도 첫 화면에서 자동 입력을 찾도록 선택 옵션을 목록 앞에 둔다.
                         if ((_automatic || _choosingNames) &&
                             widget.editLine == null)
                           _automaticControls(),
