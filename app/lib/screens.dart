@@ -744,6 +744,8 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen>
   final _ocr = OcrService();
   int _cameraSession = 0;
   CameraController? _camera;
+  Future<void>? _cameraDisposal;
+  bool _initializingCamera = false;
   bool _busy = false;
   bool _torch = false;
   bool _previewPausedForReceipt = false; // 보정·OCR·선택·검토 동안 촬영 미리보기를 멈춘다.
@@ -784,16 +786,38 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen>
     if (state == AppLifecycleState.resumed) {
       _initializeCamera();
     } else if (state == AppLifecycleState.inactive) {
-      _cameraSession++;
-      _camera?.dispose();
-      _camera = null;
+      // 권한 창을 표시하는 동안에는 초기화 중인 카메라를 취소하지 않는다.
+      _releaseCamera();
     }
   }
 
+  void _releaseCamera() {
+    final camera = _camera;
+    if (camera == null) return;
+    _cameraSession++;
+    setState(() {
+      _camera = null;
+      _torch = false;
+    });
+    _cameraDisposal = camera.dispose();
+  }
+
   Future<void> _initializeCamera() async {
+    // 권한 창이 닫히거나 앨범에서 복귀해도 초기화와 권한 요청을 중복 실행하지 않는다.
+    if (!mounted ||
+        _initializingCamera ||
+        _camera != null ||
+        _cameraError.isNotEmpty) {
+      return;
+    }
+    _initializingCamera = true;
     final session = ++_cameraSession;
+    CameraController? pendingCamera;
     try {
+      await _cameraDisposal;
+      if (!mounted || session != _cameraSession) return;
       final cameras = await availableCameras();
+      if (!mounted || session != _cameraSession) return;
       if (cameras.isEmpty) {
         throw CameraException('cameraUnavailable', '사용 가능한 카메라가 없습니다.');
       }
@@ -801,25 +825,41 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen>
         (camera) => camera.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final controller = CameraController(
+      pendingCamera = CameraController(
         selected,
         ResolutionPreset.high,
         enableAudio: false,
       );
-      await controller.initialize();
-      if (!mounted || session != _cameraSession) return controller.dispose();
-      await _camera?.dispose();
-      setState(() {
-        _camera = controller;
-        _cameraError = '';
-      });
-      if (_previewPausedForReceipt) {
-        await _setReceiptPreviewPaused(true); // 앨범 복귀 후 늦게 준비된 카메라도 멈춘다.
-      }
-    } catch (_) {
+      await pendingCamera.initialize();
+      if (!mounted || session != _cameraSession) return;
+      setState(() => _camera = pendingCamera);
+      pendingCamera = null;
+    } catch (error) {
       if (mounted && session == _cameraSession) {
-        setState(() => _cameraError = '카메라 권한이 필요해요. 설정에서 허용하거나 앨범에서 선택해주세요.');
+        final permissionDenied =
+            error is CameraException &&
+            const {
+              'CameraAccessDenied',
+              'CameraAccessDeniedWithoutPrompt',
+              'CameraAccessRestricted',
+            }.contains(error.code);
+        setState(() {
+          _cameraError = permissionDenied
+              ? '카메라 권한이 필요해요. 설정에서 허용한 뒤 다시 들어오거나 앨범·직접 입력을 이용해주세요.'
+              : '카메라를 사용할 수 없어요. 앨범·직접 입력을 이용해주세요.';
+        });
       }
+    } finally {
+      try {
+        if (pendingCamera != null) await pendingCamera.dispose();
+      } on CameraException {
+        // 초기화에 실패한 카메라를 정리할 때도 화면의 오류 안내를 유지한다.
+      } finally {
+        _initializingCamera = false;
+      }
+    }
+    if (mounted && session == _cameraSession && _previewPausedForReceipt) {
+      await _setReceiptPreviewPaused(true);
     }
   }
 
@@ -837,7 +877,10 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen>
       }
     } on CameraException {
       // 카메라가 수명 주기 전환 중 종료되어도 읽힌 사진과 OCR 결과를 버리지 않는다.
-      if (!paused && mounted) await _initializeCamera();
+      if (!paused && mounted && identical(_camera, camera)) {
+        _releaseCamera();
+        await _initializeCamera();
+      }
     }
   }
 
@@ -1339,11 +1382,14 @@ class _ReceiptCaptureScreenState extends State<ReceiptCaptureScreen>
                           : Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(20),
-                                child: Text(
-                                  _cameraError.isEmpty
-                                      ? '카메라를 준비하고 있어요.'
-                                      : _cameraError,
-                                  textAlign: TextAlign.center,
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _cameraError.isEmpty
+                                        ? '카메라를 준비하고 있어요.'
+                                        : _cameraError,
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
                               ),
                             ),

@@ -90,3 +90,7 @@ Mac에서 운영 Swift 함수와 같은 코드를 실행한 장보기 표본은 
 `integration_test/memo_ocr_test.dart`는 운영 메모 인식기를 호출하며 기대 단어·반복 횟수로 실패를 판정한다. `MEMO_OCR_FIXTURES`에 `name`, `file`, `words`, 선택 사항인 `wordCounts`의 JSON 목록을 지정하고 `MEMO_OCR_FIXTURE_DIRECTORY`에 기기 내 사진 폴더를 지정한다. 명세가 없으면 건너뛴다. 개인 사진·명세는 커밋하지 않으며, 기록이 있는 기기의 `flutter drive`에는 `--keep-app-running`을 지정한다.
 
 검증: Flutter 3.47.5 / Dart 3.13.4에서 포맷·정적 분석, Flutter 테스트 347개 통과·기존 자료 생성 시험 1개 건너뜀. iPhone SDK 27.2 대상 Swift 타입 검사와 iOS 앱·RunnerTests 무서명 컴파일 통과. 전체 빌드는 임시 프로젝트 설정으로 SPM을 끄고 iOS OpenCV를 CMake/Ninja로 컴파일했으며, 이 설정과 자동 생성된 잠금 파일 변경은 복구했다. iPhone 실기기 실행·설치는 미완료다.
+
+## 카메라 권한 거부 처리
+
+권한 창의 생명주기 전환 중 카메라 초기화를 중복 실행하지 않습니다. 권한 거부 시 안내를 촬영 화면에 유지하고, 앨범 복귀나 앱 재활성화에도 권한을 다시 요청하지 않습니다. 카메라 없이 앨범과 직접 입력을 사용할 수 있으며, 설정에서 권한을 허용한 경우 촬영 화면을 다시 열어 연결할 수 있습니다.

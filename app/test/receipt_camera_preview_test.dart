@@ -1,15 +1,19 @@
 // [OCR 추가] 모의 카메라·OCR로 미리보기 정지와 취소/실패 후 촬영 복귀를 확인한다.
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // [OCR 추가] 이미 설치된 camera의 플랫폼 시험 API만 사용하며 패키지를 추가하지 않는다.
 // ignore: depend_on_referenced_packages
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:how_much/app_store.dart';
 import 'package:how_much/cloud_service.dart';
 import 'package:how_much/screens.dart';
 import 'package:how_much/receipt_selection_screen.dart';
+
 import 'receipt_pages_test.dart' show mockReceiptGallery, receiptPageResponse;
 import 'receipt_region_test.dart' show regionPhoto;
 
@@ -69,6 +73,34 @@ class PreviewCamera extends CameraPlatform {
   }
 }
 
+class PermissionCamera extends PreviewCamera {
+  final permission = Completer<int>();
+  int requests = 0;
+
+  @override
+  Future<int> createCameraWithSettings(
+    CameraDescription description,
+    MediaSettings settings,
+  ) {
+    requests++;
+    return permission.future;
+  }
+}
+
+class MemoGalleryPicker extends ImagePickerPlatform {
+  int requests = 0;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    expect(source, ImageSource.gallery);
+    requests++;
+    return null;
+  }
+}
+
 // [OCR 추가] 실제 파일 디코딩 동안 로딩 애니메이션의 가상 시계를 무한히 진행하지 않는다.
 Future<void> waitForReceiptState(
   WidgetTester tester,
@@ -85,6 +117,71 @@ Future<void> waitForReceiptState(
 }
 
 void main() {
+  for (final resumeBeforeDenial in [true, false]) {
+    testWidgets('권한 거부 안내 유지 및 대체 입력: 복귀 먼저=$resumeBeforeDenial', (
+      tester,
+    ) async {
+      final oldCamera = CameraPlatform.instance;
+      final oldPicker = ImagePickerPlatform.instance;
+      final camera = PermissionCamera();
+      final picker = MemoGalleryPicker();
+      final store = AppStore(CloudService(false));
+      CameraPlatform.instance = camera;
+      ImagePickerPlatform.instance = picker;
+      addTearDown(() {
+        CameraPlatform.instance = oldCamera;
+        ImagePickerPlatform.instance = oldPicker;
+        store.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: ReceiptCaptureScreen(store: store, memo: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(camera.requests, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      if (resumeBeforeDenial) {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+      }
+      camera.permission.completeError(
+        CameraException('CameraAccessDenied', 'permission denied'),
+      );
+      await tester.pumpAndSettle();
+      if (!resumeBeforeDenial) {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final message = find.textContaining('카메라 권한이 필요해요.');
+      expect(message, findsOneWidget);
+      expect(camera.requests, 1);
+      expect(find.text('카메라를 준비하고 있어요.'), findsNothing);
+
+      await tester.tap(find.text('앨범'));
+      await tester.pumpAndSettle();
+      expect(picker.requests, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(message, findsOneWidget);
+      expect(camera.requests, 1);
+
+      await tester.tap(find.text('직접 입력'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MemoImportScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      expect(message, findsOneWidget);
+      expect(camera.requests, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final outcome in [
     'correction-cancel',
     'selection-cancel',
