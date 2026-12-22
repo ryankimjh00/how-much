@@ -12,14 +12,14 @@ def hierarchy():
     adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml')
     return ElementTree.fromstring(adb('exec-out', 'cat', '/sdcard/window.xml'))
 
-def wait_for(needle, timeout=50):
+def wait_for(needle, timeout=50, exact=False):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             tree = hierarchy()
             for node in tree.iter('node'):
-                values = ' '.join(node.get(key, '') for key in ('text', 'content-desc', 'resource-id'))
-                if needle in values:
+                values = [node.get(key, '') for key in ('text', 'content-desc', 'resource-id')]
+                if (needle in values) if exact else any(needle in value for value in values):
                     return node
         except (subprocess.SubprocessError, ElementTree.ParseError):
             pass
@@ -46,16 +46,20 @@ try:
     denied = adb('shell', 'dumpsys', 'package', 'com.todayone.todo')
     assert re.search(r'android.permission.CAMERA: granted=false', denied), 'Camera permission is not denied'
     capture('06_camera_permission_denied.png')
-    tap(wait_for('앨범'))
-    time.sleep(3)
-    top_activity = adb('shell', 'dumpsys', 'activity', 'activities')
-    (out / 'album-activity.txt').write_text(top_activity)
-    if not re.search(r'(?:mResumedActivity|topResumedActivity).*?(?:photopicker|providers\.media|documentsui)', top_activity, re.I):
+    tap(wait_for('앨범', exact=True))
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        top_activity = adb('shell', 'dumpsys', 'activity', 'activities')
+        (out / 'album-activity.txt').write_text(top_activity)
+        if re.search(r'(?:mResumedActivity|topResumedActivity|ResumedActivity).*?(?:photopicker|providers\.media|documentsui)', top_activity, re.I):
+            break
+        time.sleep(1)
+    else:
         raise RuntimeError('Native album picker did not open')
     capture('07_album_after_denial.png')
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     wait_for('카메라 권한이 필요해요')
-    tap(wait_for('직접 입력'))
+    tap(wait_for('직접 입력', exact=True))
     wait_for('메모 확인')
     capture('08_manual_after_denial.png')
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
