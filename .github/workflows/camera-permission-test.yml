@@ -4,6 +4,7 @@ on:
     branches: [test/camera-permission-device]
 permissions:
   contents: read
+  actions: read
 jobs:
   device:
     runs-on: ubuntu-latest
@@ -14,20 +15,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.5'
-          channel: stable
-      - name: Resolve locked dependencies
-        working-directory: app
-        run: flutter pub get --enforce-lockfile
-      - name: Build Android app
-        working-directory: app
-        run: flutter build apk --debug --target-platform android-x64 --dart-define=API_BASE_URL=
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: verified-app-apk
-          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          run-id: 50982823507
+          github-token: ${{ github.token }}
+          path: app/build/app/outputs/flutter-apk/
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

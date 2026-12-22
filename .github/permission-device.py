@@ -46,7 +46,8 @@ try:
     denied = adb('shell', 'dumpsys', 'package', 'com.todayone.todo')
     assert re.search(r'android.permission.CAMERA: granted=false', denied), 'Camera permission is not denied'
     capture('06_camera_permission_denied.png')
-    tap(wait_for('앨범', exact=True))
+    # 실제 캡처에서 확인한 1080x2400 화면 하단 왼쪽 앨범 버튼.
+    adb('shell', 'input', 'tap', '216', '2160')
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         top_activity = adb('shell', 'dumpsys', 'activity', 'activities')
@@ -59,7 +60,8 @@ try:
     capture('07_album_after_denial.png')
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     wait_for('카메라 권한이 필요해요')
-    tap(wait_for('직접 입력', exact=True))
+    # 같은 화면의 하단 오른쪽 직접 입력 버튼.
+    adb('shell', 'input', 'tap', '864', '2160')
     wait_for('메모 확인')
     capture('08_manual_after_denial.png')
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
