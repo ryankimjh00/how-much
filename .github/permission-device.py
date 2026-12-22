@@ -38,8 +38,22 @@ def capture(name):
 
 try:
     adb('install', '-r', 'app/build/app/outputs/flutter-apk/app-debug.apk')
-    adb('shell', 'am', 'start', '-n', 'com.todayone.todo/.MainActivity')
-    tap(wait_for('손글씨 메모도 찍어서 추가해요', timeout=100))
+    # 앱 실행을 가리는 에뮬레이터 초기 런처 ANR을 정리한다.
+    adb('shell', 'wm', 'dismiss-keyguard')
+    adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher')
+    adb('shell', 'am', 'force-stop', 'com.android.launcher3')
+    adb('shell', 'am', 'start', '-W', '-n', 'com.todayone.todo/.MainActivity')
+    try:
+        home = wait_for('손글씨 메모도 찍어서 추가해요', timeout=40)
+    except RuntimeError:
+        tree = hierarchy()
+        close = next((node for node in tree.iter('node') if node.get('text') == 'Close app'), None)
+        if close is not None:
+            tap(close)
+        adb('shell', 'am', 'force-stop', 'com.todayone.todo')
+        adb('shell', 'am', 'start', '-W', '-n', 'com.todayone.todo/.MainActivity')
+        home = wait_for('손글씨 메모도 찍어서 추가해요', timeout=80)
+    tap(home)
     tap(wait_for('permission_deny_button'))
     wait_for('카메라 권한이 필요해요')
     time.sleep(3)
